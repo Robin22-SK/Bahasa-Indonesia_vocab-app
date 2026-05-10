@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="인니어 단어장">
+<meta name="theme-color" content="#b05070">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>인도네시아어 단어장</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, 'Segoe UI', sans-serif;
+    background: #f5f0f0;
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    padding: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0);
+    overflow-x: hidden;
+  }
+
+  /* Header */
+  .header {
+    background: #b05070;
+    color: white;
+    text-align: center;
+    padding: 14px 16px 10px;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  }
+  .header h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.3px; }
+  .header p  { font-size: 0.72rem; opacity: .8; margin-top: 2px; }
+
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 6px; padding: 10px 12px;
+    overflow-x: auto; background: white;
+    border-bottom: 1px solid #eee;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+    border: 2px solid #d48090; background: white;
+    color: #b05070; font-weight: 600; cursor: pointer;
+    font-size: 0.8rem; white-space: nowrap;
+    transition: all .2s;
+  }
+  .tab.active { background: #b05070; color: white; border-color: #b05070; }
+
+  /* Mode buttons */
+  .modes {
+    display: flex; background: #faf0f3;
+    border-bottom: 1px solid #eee;
+  }
+  .mode-btn {
+    flex: 1; padding: 10px; border: none;
+    background: transparent; color: #b05070;
+    font-weight: 600; font-size: 0.88rem; cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all .2s;
+  }
+  .mode-btn.active {
+    color: #b05070; border-bottom-color: #b05070;
+    background: white;
+  }
+
+  /* CARD MODE */
+  #cardMode { padding: 16px; }
+
+  .progress-bar-wrap {
+    background: #e8d0d8; border-radius: 20px; height: 6px; margin-bottom: 6px;
+  }
+  .progress-bar { background: #b05070; height: 100%; border-radius: 20px; transition: width .3s; }
+  .progress-text { text-align: center; font-size: 0.78rem; color: #999; margin-bottom: 14px; }
+
+  .card-wrap { perspective: 1000px; margin-bottom: 18px; }
+  .card {
+    width: 100%; min-height: 220px;
+    position: relative; transform-style: preserve-3d;
+    transition: transform 0.45s cubic-bezier(.4,0,.2,1);
+    cursor: pointer;
+  }
+  .card.flipped { transform: rotateY(180deg); }
+  .card-front, .card-back {
+    position: absolute; width: 100%; min-height: 220px;
+    backface-visibility: hidden; border-radius: 20px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 28px 20px; text-align: center;
+    box-shadow: 0 4px 20px rgba(176,80,112,.18);
+  }
+  .card-front { background: white; }
+  .card-back  { background: linear-gradient(135deg,#b05070,#d06080); color: white; transform: rotateY(180deg); }
+
+  .card-label {
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 1.5px;
+    text-transform: uppercase; margin-bottom: 8px; color: #c08090;
+  }
+  .card-back .card-label { color: rgba(255,255,255,.7); }
+  .card-word { font-size: 2rem; font-weight: 700; color: #1a1a1a; line-height: 1.2; }
+  .card-back .card-word { color: white; font-size: 1.7rem; }
+  .card-root { font-size: 0.8rem; color: #b05070; margin-top: 4px; background: #fce8ef; padding: 3px 10px; border-radius: 10px; }
+  .card-back .card-root { background: rgba(255,255,255,.2); color: white; }
+  .card-section { font-size: 0.72rem; color: rgba(255,255,255,.75); margin-top: 6px; }
+  .card-example { font-size: 0.8rem; color: rgba(255,255,255,.8); margin-top: 10px; font-style: italic; line-height: 1.5; }
+  .flip-hint { font-size: 0.7rem; color: #ddd; margin-top: 14px; }
+
+  /* Controls */
+  .controls { display: flex; gap: 10px; margin-bottom: 16px; }
+  .btn {
+    padding: 12px 0; border-radius: 24px; border: none;
+    font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    transition: all .18s; flex: 1;
+    -webkit-appearance: none;
+  }
+  .btn-prev    { background: #eee; color: #666; }
+  .btn-next    { background: #b05070; color: white; }
+  .btn-shuffle { background: #f0e0e5; color: #b05070; flex: 0.7; }
+  .btn:active  { transform: scale(.96); }
+
+  /* Quiz mode */
+  .quiz-wrap { margin-top: 12px; }
+  .quiz-label { font-size: 0.78rem; font-weight: 700; color: #b05070; margin-bottom: 8px; text-align: center; }
+  .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quiz-opt {
+    padding: 12px 8px; border-radius: 12px; border: 2px solid #e0b0c0;
+    background: white; color: #333; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; text-align: center; transition: all .18s;
+  }
+  .quiz-opt:active { transform: scale(.97); }
+  .quiz-opt.correct { background: #d4f4dd; border-color: #4caf50; color: #2e7d32; }
+  .quiz-opt.wrong   { background: #fde8e8; border-color: #e53935; color: #c62828; }
+  .quiz-result { text-align: center; margin-top: 10px; font-size: 0.85rem; font-weight: 700; min-height: 22px; }
+
+  /* LIST MODE */
+  #listMode { display: none; padding: 12px; }
+  #listMode.visible { display: block; }
+  .search-wrap { margin-bottom: 10px; }
+  .search-wrap input {
+    width: 100%; padding: 10px 16px; border: 2px solid #e0b0c0;
+    border-radius: 24px; font-size: 0.9rem; outline: none;
+    background: white;
+  }
+  .search-wrap input:focus { border-color: #b05070; }
+  .section-label {
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .8px; color: #b05070; background: #fce8ef;
+    padding: 4px 12px; border-radius: 6px; margin: 12px 0 5px;
+  }
+  .word-card {
+    background: white; border-radius: 12px; padding: 12px 14px;
+    margin-bottom: 6px; box-shadow: 0 1px 4px rgba(176,80,112,.08);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .wc-indo { font-weight: 700; color: #2a7ab8; font-size: 0.95rem; min-width: 120px; }
+  .wc-root { font-size: 0.7rem; color: #aaa; }
+  .wc-kr   { color: #333; font-size: 0.88rem; flex: 1; }
+  .no-result { text-align: center; color: #bbb; padding: 40px 0; font-size: 0.9rem; }
+
+  /* Score badge */
+  .score-badge {
+    display: inline-block; background: #fce8ef; color: #b05070;
+    font-size: 0.75rem; font-weight: 700; padding: 3px 10px;
+    border-radius: 12px; margin-left: 8px;
+  }
+
+  /* Swipe hint */
+  .swipe-hint { text-align: center; font-size: 0.7rem; color: #ccc; margin-top: -4px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🇮🇩 인도네시아어 단어장</h1>
+  <p>바른 인도네시아어 Step 2 · 1~5과</p>
+</div>
+
+<div class="tabs" id="tabBar">
+  <button class="tab active" onclick="setLesson('all')">전체</button>
+  <button class="tab" onclick="setLesson('1')">1과 me-①</button>
+  <button class="tab" onclick="setLesson('2')">2과 ber-①</button>
+  <button class="tab" onclick="setLesson('3')">3과 ber-②</button>
+  <button class="tab" onclick="setLesson('4')">4과 어근</button>
+  <button class="tab" onclick="setLesson('5')">5과 me-②</button>
+</div>
+
+<div class="modes">
+  <button class="mode-btn active" onclick="setMode('card')">🃏 카드</button>
+  <button class="mode-btn" onclick="setMode('quiz')">✏️ 퀴즈</button>
+  <button class="mode-btn" onclick="setMode('list')">📋 목록</button>
+</div>
+
+<!-- CARD MODE -->
+<div id="cardMode">
+  <div class="progress-bar-wrap"><div class="progress-bar" id="pbar"></div></div>
+  <p class="progress-text" id="ptext"></p>
+
+  <div class="card-wrap">
+    <div class="card" id="card" onclick="flipCard()">
+      <div class="card-front">
+        <div class="card-label">인도네시아어 🇮🇩</div>
+        <div class="card-word" id="front-word"></div>
+        <div class="card-root" id="front-root"></div>
+        <div class="flip-hint">탭하여 뜻 확인 👆</div>
+      </div>
+      <div class="card-back">
+        <div class="card-label">한국어 🇰🇷</div>
+        <div class="card-word" id="back-word"></div>
+        <div class="card-root" id="back-root"></div>
+        <div class="card-section" id="back-section"></div>
+        <div class="card-example" id="back-ex"></div>
+      </div>
+    </div>
+  </div>
+  <p class="swipe-hint">← 스와이프로 이동 →</p>
+
+  <div class="controls">
+    <button class="btn btn-prev" onclick="prevCard()">◀ 이전</button>
+    <button class="btn btn-shuffle" onclick="shuffle()">🔀</button>
+    <button class="btn btn-next" onclick="nextCard()">다음 ▶</button>
+  </div>
+</div>
+
+<!-- QUIZ MODE (hidden by default) -->
+<div id="quizMode" style="display:none; padding:16px;">
+  <div class="progress-bar-wrap"><div class="progress-bar" id="qpbar"></div></div>
+  <p class="progress-text" id="qptext"></p>
+
+  <div style="background:white;border-radius:20px;padding:24px 16px;text-align:center;
+               box-shadow:0 4px 20px rgba(176,80,112,.15);margin-bottom:16px;">
+    <div style="font-size:0.72rem;font-weight:700;letter-spacing:1.5px;color:#c08090;margin-bottom:10px;">
+      이 단어의 뜻은?
+    </div>
+    <div style="font-size:2rem;font-weight:700;color:#1a1a1a;" id="q-word"></div>
+    <div id="q-root" style="font-size:0.8rem;color:#b05070;margin-top:6px;"></div>
+  </div>
+
+  <div class="quiz-options" id="quizOptions"></div>
+  <div class="quiz-result" id="quizResult"></div>
+  <div style="text-align:center;margin-top:14px;">
+    <span style="font-size:0.82rem;color:#888;">점수: </span>
+    <span id="scoreDisplay" style="font-weight:700;color:#b05070;">0 / 0</span>
+  </div>
+</div>
+
+<!-- LIST MODE -->
+<div id="listMode">
+  <div class="search-wrap">
+    <input type="text" id="searchBox" placeholder="🔍 검색..." oninput="renderList()" autocomplete="off">
+  </div>
+  <div id="listContent"></div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const ALL_WORDS = [
+  // 1과: me- 접두사 (1)
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'melihat', root:'lihat (보다)', kr:'보다', ex:'Saya melihat film di bioskop.' },
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'memasak', root:'masak (요리)', kr:'요리하다', ex:'Naomi memasak soto di dapur.' },
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'menanti', root:'nanti (나중에)', kr:'기다리다', ex:'Saya menanti bus di halte.' },
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'merawat', root:'rawat (돌봄)', kr:'돌보다, 지키다', ex:'Naomi merawat tanaman saya.' },
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'menyanyi', root:'nyanyi (노래)', kr:'노래하다', ex:'Dia menyanyi di panggung.' },
+  { lesson:'1', section:'me- 타동사 (me- 형태)', indo:'mewabah', root:'wabah (전염병)', kr:'전염되다, 피지다', ex:'Penyakit itu mewabah di seluruh kota.' },
+  { lesson:'1', section:'me- 타동사 (mem- 형태)', indo:'membuat', root:'buat (하다/만들다)', kr:'만들다', ex:'Pak Rahmat membuat kopi untuk ibu Siti.' },
+  { lesson:'1', section:'me- 타동사 (mem- 형태)', indo:'membuka', root:'buka (열다)', kr:'열다', ex:'Tina membuka pintu untuk ayahnya.' },
+  { lesson:'1', section:'me- 타동사 (mem- 형태)', indo:'menutup', root:'tutup (닫다)', kr:'닫다', ex:'Sophie menutup jendela karena hari ini dingin.' },
+  { lesson:'1', section:'me- 타동사 (mem- 형태, p 탈락)', indo:'memotong', root:'potong (자르다)', kr:'자르다, 썰다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (mem- 형태, p 탈락)', indo:'memakai', root:'pakai (사용)', kr:'입다, 쓰다, 사용하다', ex:'Chul Soo mau memakai jaket tebal.' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'mengambil', root:'ambil (가지다)', kr:'가지고 가다, 줍다', ex:'Tolong mengambil buku itu.' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'mengikat', root:'ikat (묶다)', kr:'묶다', ex:'Tina sedang mengikat rambut.' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'mengubah', root:'ubah (바꾸다)', kr:'바꾸다, 변화시키다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'menggendong', root:'gendong (업다)', kr:'업다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'menghapus', root:'hapus (지우다)', kr:'지우다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태)', indo:'mengobrol', root:'obrol (수다)', kr:'떠들다, 수다를 떨다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태, k 탈락)', indo:'mengali', root:'kali (곱하다)', kr:'곱하다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (meng- 형태, k 탈락)', indo:'mengarang', root:'karang (작문)', kr:'작문하다, 쓰다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (men- 형태)', indo:'mencari', root:'cari (찾다)', kr:'구하다, 찾다', ex:'Saya mencari pekerjaan baru.' },
+  { lesson:'1', section:'me- 타동사 (men- 형태)', indo:'mendorong', root:'dorong (밀다)', kr:'밀다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (men- 형태)', indo:'menjahit', root:'jahit (바느질)', kr:'바느질하다, 꿰매다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (men- 형태, t 탈락)', indo:'menari', root:'tari (춤)', kr:'춤추다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (men- 형태, t 탈락)', indo:'menelepon', root:'telepon (전화)', kr:'전화를 걸다', ex:'Chul Soo menelepon Sophie tadi malam.' },
+  { lesson:'1', section:'me- 타동사 (meny- 형태, s 탈락)', indo:'menyapu', root:'sapu (비)', kr:'(바닥을) 쓸다', ex:'Asisten sedang menyapu halaman.' },
+  { lesson:'1', section:'me- 타동사 (meny- 형태, s 탈락)', indo:'menyikat', root:'sikat (솔)', kr:'(솔로) 닦다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (menge- 형태, 단음절)', indo:'mengepel', root:'pel (걸레)', kr:'걸레질하다, 닦다', ex:'Murid-murid mengepel lantai kelas mereka.' },
+  { lesson:'1', section:'me- 타동사 (menge- 형태, 단음절)', indo:'mengelap', root:'lap (행주)', kr:'행주질하다, 닦다', ex:'' },
+  { lesson:'1', section:'me- 타동사 (menge- 형태, 단음절)', indo:'mengetik', root:'tik (타자)', kr:'타자를 치다', ex:'' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'mengajar', root:'ajar (교육)', kr:'가르치다', ex:'Bu Siti sedang mengajar di kelas.' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'menggunting', root:'gunting (가위)', kr:'가위질하다', ex:'Bapak itu menggunting kabel radio.' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'membeli', root:'beli (사다)', kr:'사다', ex:'Budi membeli roti untuk sarapan.' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'memesan', root:'pesan (주문)', kr:'주문하다', ex:'Chul Soo memesan piza.' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'memukul', root:'pukul (때리다)', kr:'때리다', ex:'Laki-laki itu memukul polisi.' },
+  { lesson:'1', section:'me- + 명사 타동사', indo:'menulis', root:'tulis (쓰다)', kr:'쓰다', ex:'Kakak menulis surat untuk pacarnya.' },
+  { lesson:'1', section:'부사 (副詞)', indo:'sedang', root:'—', kr:'~하고 있다 (진행)', ex:'Saya sedang memasak.' },
+  { lesson:'1', section:'부사 (副詞)', indo:'mau', root:'—', kr:'~하려 하다, 원하다', ex:'Kamu mau mampir nanti malam?' },
+  { lesson:'1', section:'표현 (제의하기)', indo:'Boleh!', root:'—', kr:'좋아요! / 괜찮아요!', ex:'Boleh! Saya ingin mencoba masakan kamu.' },
+  { lesson:'1', section:'표현 (제의하기)', indo:'Tentu saja!', root:'—', kr:'물론이죠!', ex:'Tentu saja! Saya senang sekali.' },
+  { lesson:'1', section:'표현 (제의하기)', indo:'Maaf, tidak.', root:'—', kr:'죄송하지만, 됐어요.', ex:'Maaf, tidak. Saya kenyang.' },
+  // 2과: ber- 접두사 (1)
+  { lesson:'2', section:'ber- + 동사/명사 (하다/실행하다)', indo:'bekerja', root:'kerja (일)', kr:'일하다', ex:'Saya belum bekerja.' },
+  { lesson:'2', section:'ber- + 동사/명사 (하다/실행하다)', indo:'belajar', root:'ajar (교육)', kr:'공부하다', ex:'Kami sedang belajar bahasa Indonesia.' },
+  { lesson:'2', section:'ber- + 동사/명사 (하다/실행하다)', indo:'berdiri', root:'diri (서다)', kr:'서다', ex:'Para pelajar berdiri di lapangan sekolah.' },
+  { lesson:'2', section:'ber- + 동사/명사 (서로 ~하다)', indo:'bertengkar', root:'tengkar (싸우다)', kr:'싸우다', ex:'Saya dan adik saya bertengkar semalam.' },
+  { lesson:'2', section:'ber- + 동사/명사 (서로 ~하다)', indo:'berdiskusi', root:'diskusi (토론)', kr:'토론하다', ex:'Mereka sedang berdiskusi tentang acara itu.' },
+  { lesson:'2', section:'ber- + 동사/명사 (서로 ~하다)', indo:'berdebat', root:'debat (논쟁)', kr:'논쟁하다', ex:'Mereka sedang berdebat di lomba debat.' },
+  { lesson:'2', section:'ber- + 동사/명사 (서로 ~하다)', indo:'berkelahi', root:'kelahi (싸움)', kr:'싸우다, 몸싸움하다', ex:'Anak-anak itu sedang berkelahi.' },
+  { lesson:'2', section:'ber- 재귀동사 (자신에게 ~하다)', indo:'bercukur', root:'cukur (깎다)', kr:'면도하다', ex:'Martono bercukur seminggu sekali.' },
+  { lesson:'2', section:'ber- 재귀동사 (자신에게 ~하다)', indo:'bersisir', root:'sisir (빗)', kr:'머리를 빗다', ex:'Sophie bersisir sebelum keluar rumah.' },
+  { lesson:'2', section:'ber- 재귀동사 (자신에게 ~하다)', indo:'becermin', root:'cermin (거울)', kr:'거울을 보다, 반성하다', ex:'Sophie becermin sebelum pergi ke kampus.' },
+  { lesson:'2', section:'ber- + 형용사 (감정/상태)', indo:'bergembira', root:'gembira (기쁘다)', kr:'기뻐하다', ex:'Kami sangat bergembira.' },
+  { lesson:'2', section:'ber- + 형용사 (감정/상태)', indo:'bersedih', root:'sedih (슬프다)', kr:'슬퍼하다', ex:'Luigi sedang bersedih karena putus cinta.' },
+  { lesson:'2', section:'ber- + 형용사 (감정/상태)', indo:'berbahagia', root:'bahagia (행복)', kr:'행복해하다', ex:'Pengantin baru itu sedang berbahagia.' },
+  { lesson:'2', section:'ber- + 형용사 (감정/상태)', indo:'berduka', root:'duka (슬픔)', kr:'비탄하다, 애도하다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'berjalan', root:'jalan (길/걷다)', kr:'걷다', ex:'Ibu Siti berjalan kaki ke kampus.' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'berjalan-jalan', root:'jalan (길)', kr:'산책하다', ex:'Chul Soo berjalan-jalan di taman.' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'bersepeda', root:'sepeda (자전거)', kr:'자전거를 타다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'bersepatu', root:'sepatu (신발)', kr:'신발을 신다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'berpakaian', root:'pakaian (옷)', kr:'옷을 입다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'bercanda', root:'canda (농담)', kr:'농담하다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'beracun', root:'racun (독)', kr:'독이 있다', ex:'' },
+  { lesson:'2', section:'ber- 기타 주요 어휘', indo:'berteriak', root:'teriak (외치다)', kr:'외치다, 비명을 지르다', ex:'' },
+  { lesson:'2', section:'부사 (副詞)', indo:'sudah', root:'—', kr:'이미, 벌써', ex:'Saya sudah makan.' },
+  { lesson:'2', section:'부사 (副詞)', indo:'belum', root:'—', kr:'아직 ~않다', ex:'Saya belum makan.' },
+  // 3과: ber- 접두사 (2)
+  { lesson:'3', section:'ber- + 명사 (가지다/소유하다)', indo:'berambut', root:'rambut (머리카락)', kr:'머리카락을 가지다', ex:'Naomi berambut hitam dan panjang.' },
+  { lesson:'3', section:'ber- + 명사 (가지다/소유하다)', indo:'berumur', root:'umur (나이)', kr:'나이를 가지다', ex:'Adik saya berumur 15 tahun.' },
+  { lesson:'3', section:'ber- + 명사 (가지다/소유하다)', indo:'bergelar', root:'gelar (학위)', kr:'학위를 가지다', ex:'Dosen saya bergelar doktor ilmu kedokteran.' },
+  { lesson:'3', section:'ber- + 명사 (가지다/소유하다)', indo:'berteman', root:'teman (친구)', kr:'친구가 되다', ex:'Chul Soo berteman dengan Sophie, Tina, dan Martono.' },
+  { lesson:'3', section:'ber- + 명사 (나다/내다/낳다)', indo:'berbuah', root:'buah (열매)', kr:'열매가 열리다', ex:'Pohon mangga di halaman kami sudah berbuah.' },
+  { lesson:'3', section:'ber- + 명사 (나다/내다/낳다)', indo:'berkeringat', root:'keringat (땀)', kr:'땀이 나다', ex:'Laki-laki itu berkeringat karena hari ini panas.' },
+  { lesson:'3', section:'ber- + 명사 (나다/내다/낳다)', indo:'beranak', root:'anak (자식)', kr:'아기를 낳다', ex:'Anjing saya beranak semalam.' },
+  { lesson:'3', section:'ber- + 명사 (~라고 부르다)', indo:'berkakak', root:'kakak (손위 형제)', kr:'(손위)라고 부르다', ex:'Dia berkakak kepadaku padahal dia lebih tua.' },
+  { lesson:'3', section:'ber- + 명사 (~라고 부르다)', indo:'beribu', root:'ibu (어머니)', kr:'엄마라고 부르다', ex:'Anak itu beribu kepada ibu Siti.' },
+  { lesson:'3', section:'ber- + 수사 (복수 표현)', indo:'berdua', root:'dua (둘)', kr:'둘이서', ex:'Saya dan ibu saya tinggal hanya berdua.' },
+  { lesson:'3', section:'ber- + 수사 (복수 표현)', indo:'bertiga', root:'tiga (셋)', kr:'셋이서', ex:'Kami pergi bertiga ke Denpasar.' },
+  { lesson:'3', section:'ber- + 수사 (복수 표현)', indo:'sendiri', root:'—', kr:'혼자서', ex:'Chul Soo datang sendiri ke pesta ulang tahun Tina.' },
+  { lesson:'3', section:'ber- + 수사 (복수 표현)', indo:'bersatu', root:'satu (하나)', kr:'하나가 되다, 통일되다', ex:'Jerman bersatu pada tahun 1990.' },
+  { lesson:'3', section:'부사 (副詞)', indo:'akan', root:'—', kr:'~할 것이다 (미래)', ex:'Saya akan bersepeda di Monas besok.' },
+  // 4과: 어근 동사
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'tidur', root:'—', kr:'자다', ex:'Bayi itu tidur di kamar.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'bangun', root:'—', kr:'일어나다', ex:'Ayah selalu bangun jam 5 pagi.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'duduk', root:'—', kr:'앉다', ex:'Saya suka duduk di taman.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'jatuh', root:'—', kr:'떨어지다', ex:'Minggu lalu saya jatuh di taman.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'keluar', root:'—', kr:'나가다', ex:'Akhirnya ayah saya keluar dari kantor.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'masuk', root:'—', kr:'들어가다', ex:'Pencuri itu masuk lewat jendela.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'naik', root:'—', kr:'올라가다 / 타다', ex:'Kami naik bus ke kampus.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'turun', root:'—', kr:'내려가다', ex:'Adik saya tidak mau turun dari mobil.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'buka', root:'—', kr:'열다 (자동사)', ex:'Toko itu buka pada hari Minggu.' },
+  { lesson:'4', section:'어근 동사 (자동사)', indo:'tutup', root:'—', kr:'닫다 (자동사)', ex:'Toko roti itu tutup pada hari Minggu.' },
+  { lesson:'4', section:'어근 동사 vs me- 타동사', indo:'membuka', root:'buka → me-', kr:'열다 (타동사)', ex:'Pak Rahmat membuka toko itu pada hari Minggu.' },
+  { lesson:'4', section:'어근 동사 vs me- 타동사', indo:'menutup', root:'tutup → me-', kr:'닫다 (타동사)', ex:'Bu Sally menutup tokonya pada jam 9 malam.' },
+  { lesson:'4', section:'부사 (副詞)', indo:'sudah lama', root:'—', kr:'오래전부터, 오랫동안', ex:'Saya sudah lama tinggal di sini.' },
+  { lesson:'4', section:'부사 (副詞)', indo:'baru saja', root:'—', kr:'막, 방금', ex:'Ayah baru saja pulang.' },
+  { lesson:'4', section:'부사 (副詞)', indo:'belum lama', root:'—', kr:'오래되지 않아', ex:'Kami belum lama tinggal di sini.' },
+  { lesson:'4', section:'청유 감탄사', indo:'ayo', root:'—', kr:'어서, 자 (청유)', ex:'Ayo pergi ke sana!' },
+  { lesson:'4', section:'청유 감탄사', indo:'mari', root:'—', kr:'어서, 자 (청유/격식)', ex:'Mari kita mulai pelajaran.' },
+  // 5과: me- 접두사 (2)
+  { lesson:'5', section:'me- 접두사 자동사 (~하다/~로 있다)', indo:'menyanyi', root:'nyanyi (노래하다)', kr:'노래하다', ex:'Saya menyanyi solo.' },
+  { lesson:'5', section:'me- 접두사 자동사 (~하다/~로 있다)', indo:'menari', root:'tari (추다)', kr:'춤추다', ex:'Lidya menari Bali di atas panggung.' },
+  { lesson:'5', section:'me- 접두사 자동사 (~하다/~로 있다)', indo:'melompat', root:'lompat (뛰다)', kr:'뛰다', ex:'Adik melompat di atas got.' },
+  { lesson:'5', section:'me- 접두사 자동사 (~하다/~로 있다)', indo:'menjadi', root:'jadi (되다)', kr:'되다', ex:'Ayah baru saja menjadi manajer di kantornya.' },
+  { lesson:'5', section:'me- + 형용사/명사 (~이 되다/~어지다)', indo:'membesar', root:'besar (크다)', kr:'커지다', ex:'Perut ibu hamil itu membesar.' },
+  { lesson:'5', section:'me- + 형용사/명사 (~이 되다/~어지다)', indo:'memerah', root:'merah (빨간색)', kr:'빨개지다', ex:'Daun-daun memerah pada musim gugur.' },
+  { lesson:'5', section:'부사 (副詞) - 허락/가능', indo:'boleh', root:'—', kr:'~해도 된다 (허락)', ex:'Kamu boleh masuk.' },
+  { lesson:'5', section:'부사 (副詞) - 허락/가능', indo:'tidak boleh', root:'—', kr:'~하면 안 된다 (금지)', ex:'Kamu tidak boleh merokok di sini.' },
+  { lesson:'5', section:'부사 (副詞) - 허락/가능', indo:'bisa', root:'—', kr:'~할 수 있다 (능력)', ex:'Saya bisa berbahasa Korea.' },
+  { lesson:'5', section:'부사 (副詞) - 허락/가능', indo:'tidak bisa', root:'—', kr:'~할 수 없다', ex:'Saya belum bisa berbahasa Korea.' },
+];
+
+// ─── STATE ──────────────────────────────────────────────────────────────────
+let currentLesson = 'all';
+let currentMode   = 'card';
+let filteredWords = [...ALL_WORDS];
+let currentIndex  = 0;
+let isFlipped     = false;
+let quizIndex     = 0;
+let quizScore     = 0;
+let quizTotal     = 0;
+let quizAnswered  = false;
+
+// ─── LESSON / MODE ──────────────────────────────────────────────────────────
+function setLesson(l) {
+  currentLesson = l;
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['all','1','2','3','4','5'][i] === l);
+  });
+  applyFilter();
+  currentIndex = 0; isFlipped = false;
+  quizIndex = 0; quizScore = 0; quizTotal = 0; quizAnswered = false;
+  if (currentMode === 'card') renderCard();
+  else if (currentMode === 'quiz') renderQuiz();
+  else renderList();
+}
+
+function setMode(m) {
+  currentMode = m;
+  document.querySelectorAll('.mode-btn').forEach((b,i) => {
+    b.classList.toggle('active', ['card','quiz','list'][i] === m);
+  });
+  document.getElementById('cardMode').style.display  = m === 'card' ? 'block' : 'none';
+  document.getElementById('quizMode').style.display  = m === 'quiz' ? 'block' : 'none';
+  document.getElementById('listMode').style.display  = m === 'list' ? 'block' : 'none';
+  if (m === 'card') { applyFilter(); renderCard(); }
+  else if (m === 'quiz') { applyFilter(); quizIndex=0; quizScore=0; quizTotal=0; quizAnswered=false; renderQuiz(); }
+  else renderList();
+}
+
+function applyFilter() {
+  filteredWords = currentLesson === 'all'
+    ? [...ALL_WORDS]
+    : ALL_WORDS.filter(w => w.lesson === currentLesson);
+}
+
+// ─── CARD ───────────────────────────────────────────────────────────────────
+function renderCard() {
+  isFlipped = false;
+  document.getElementById('card').classList.remove('flipped');
+  if (!filteredWords.length) return;
+  const w = filteredWords[currentIndex];
+  document.getElementById('front-word').textContent = w.indo;
+  const fr = document.getElementById('front-root');
+  fr.textContent = w.root !== '—' ? '어근: ' + w.root : '';
+  fr.style.display = w.root !== '—' ? 'inline-block' : 'none';
+  document.getElementById('back-word').textContent = w.kr;
+  document.getElementById('back-root').textContent = w.root !== '—' ? '어근: ' + w.root : '';
+  document.getElementById('back-root').style.display = w.root !== '—' ? 'inline-block' : 'none';
+  document.getElementById('back-section').textContent = w.section;
+  document.getElementById('back-ex').textContent = w.ex || '';
+  const pct = ((currentIndex+1)/filteredWords.length*100).toFixed(0);
+  document.getElementById('pbar').style.width = pct + '%';
+  document.getElementById('ptext').textContent = (currentIndex+1) + ' / ' + filteredWords.length;
+}
+
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('card').classList.toggle('flipped', isFlipped);
+}
+function nextCard() { currentIndex = (currentIndex+1) % filteredWords.length; renderCard(); }
+function prevCard() { currentIndex = (currentIndex-1+filteredWords.length) % filteredWords.length; renderCard(); }
+function shuffle() {
+  for (let i=filteredWords.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [filteredWords[i],filteredWords[j]]=[filteredWords[j],filteredWords[i]];
+  }
+  currentIndex=0; renderCard();
+}
+
+// ─── QUIZ ────────────────────────────────────────────────────────────────────
+function renderQuiz() {
+  if (!filteredWords.length) return;
+  const shuffled = [...filteredWords].sort(() => Math.random()-.5);
+  const w = shuffled[quizIndex % shuffled.length];
+  document.getElementById('q-word').textContent = w.indo;
+  const qr = document.getElementById('q-root');
+  qr.textContent = w.root !== '—' ? '어근: ' + w.root : '';
+  // 4 choices
+  const wrong = ALL_WORDS.filter(x=>x.kr!==w.kr).sort(()=>Math.random()-.5).slice(0,3);
+  const choices = [...wrong.map(x=>x.kr), w.kr].sort(()=>Math.random()-.5);
+  const container = document.getElementById('quizOptions');
+  container.innerHTML = '';
+  quizAnswered = false;
+  document.getElementById('quizResult').textContent = '';
+  const pct = quizTotal > 0 ? (quizIndex/filteredWords.length*100).toFixed(0) : 0;
+  document.getElementById('qpbar').style.width = pct + '%';
+  document.getElementById('qptext').textContent = quizIndex + ' / ' + filteredWords.length + '  |  정답: ' + quizScore;
+  choices.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = c;
+    btn.onclick = () => {
+      if (quizAnswered) return;
+      quizAnswered = true; quizTotal++;
+      if (c === w.kr) {
+        btn.classList.add('correct');
+        quizScore++;
+        document.getElementById('quizResult').textContent = '✅ 정답!';
+        document.getElementById('quizResult').style.color = '#2e7d32';
+      } else {
+        btn.classList.add('wrong');
+        document.getElementById('quizResult').textContent = '❌ 오답! 정답: ' + w.kr;
+        document.getElementById('quizResult').style.color = '#c62828';
+        container.querySelectorAll('.quiz-opt').forEach(b => {
+          if (b.textContent === w.kr) b.classList.add('correct');
+        });
+      }
+      document.getElementById('scoreDisplay').textContent = quizScore + ' / ' + quizTotal;
+      setTimeout(() => {
+        quizIndex++;
+        if (quizIndex >= filteredWords.length) {
+          quizIndex = 0;
+          container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:20px;font-size:1rem;color:#b05070;font-weight:700;">
+            🎉 완료! ${quizScore}/${quizTotal} 정답<br>
+            <button onclick="quizIndex=0;quizScore=0;quizTotal=0;renderQuiz();" 
+              style="margin-top:12px;padding:10px 24px;background:#b05070;color:white;border:none;border-radius:20px;font-size:0.9rem;font-weight:700;cursor:pointer;">
+              다시 시작
+            </button></div>`;
+        } else {
+          renderQuiz();
+        }
+      }, 1200);
+    };
+    container.appendChild(btn);
+  });
+}
+
+// ─── LIST ───────────────────────────────────────────────────────────────────
+function renderList() {
+  const q = (document.getElementById('searchBox').value||'').toLowerCase();
+  const src = currentLesson==='all' ? ALL_WORDS : ALL_WORDS.filter(w=>w.lesson===currentLesson);
+  const words = src.filter(w => w.indo.toLowerCase().includes(q)||w.kr.includes(q)||w.root.toLowerCase().includes(q));
+  let html = '', lastLesson='', lastSection='';
+  if (!words.length) { html='<div class="no-result">검색 결과가 없습니다.</div>'; }
+  else {
+    words.forEach(w => {
+      if (currentLesson==='all' && w.lesson!==lastLesson) {
+        const titles={'1':'1과 · me- 접두사 ①','2':'2과 · ber- 접두사 ①','3':'3과 · ber- 접두사 ②','4':'4과 · 어근 동사','5':'5과 · me- 접두사 ②'};
+        html+=`<div class="section-label">📘 ${titles[w.lesson]||w.lesson+'과'}</div>`;
+        lastLesson=w.lesson; lastSection='';
+      }
+      if (w.section!==lastSection) {
+        html+=`<div class="section-label" style="font-size:0.65rem;background:#f5eaf0;">▸ ${w.section}</div>`;
+        lastSection=w.section;
+      }
+      html+=`<div class="word-card">
+        <div><div class="wc-indo">${w.indo}</div>${w.root!=='—'?`<div class="wc-root">${w.root}</div>`:''}</div>
+        <div class="wc-kr">${w.kr}</div>
+      </div>`;
+    });
+  }
+  document.getElementById('listContent').innerHTML = html;
+}
+
+// ─── SWIPE ───────────────────────────────────────────────────────────────────
+let touchStartX = 0;
+document.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, {passive:true});
+document.addEventListener('touchend', e => {
+  if (currentMode !== 'card') return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 50) { dx < 0 ? nextCard() : prevCard(); }
+}, {passive:true});
+
+// keyboard
+document.addEventListener('keydown', e => {
+  if (currentMode==='card') {
+    if (e.key==='ArrowRight') nextCard();
+    else if (e.key==='ArrowLeft') prevCard();
+    else if (e.key===' ') { e.preventDefault(); flipCard(); }
+  }
+});
+
+// ─── PWA ─────────────────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  });
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+applyFilter();
+renderCard();
+</script>
+</body>
+</html>
